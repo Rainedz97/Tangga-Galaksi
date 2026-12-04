@@ -128,6 +128,7 @@ body.host #rank,body.stu #top,body.stu #rank,body.stu #bottom{display:none}
 #svo button.sel{outline:3px solid var(--btn)}
 #svo button.ok{background:#2fc47a;color:#fff;opacity:1}#svo button.no{background:#e0364a;color:#fff;opacity:1}
 #svt{font-size:12px;opacity:.8}
+.gr{font-size:28px;margin:0}
 </style>
 </head>
 <body class="intro mode-tim">
@@ -136,12 +137,12 @@ body.host #rank,body.stu #top,body.stu #rank,body.stu #bottom{display:none}
 <div id="msg" aria-live="polite"></div>
 <div class="panel" id="rank"></div>
 <div id="intro"><div class="card"><h1>Tangga Galaksi</h1><div class="modes"><button id="m1" class="on" aria-pressed="true">Misi Tim<small>IFP, maksimal 4 tim</small></button><button id="m2">Battle Galaksi<small>semua siswa, HP masing-masing</small></button></div><label>Jumlah tim <select id="np2"><option>2</option><option>3</option><option selected>4</option></select></label><button id="hw" class="ghost">Cara bermain</button><button id="start">Mulai bermain</button></div></div>
-<div class="panel" id="bottom"><div id="bt" hidden><div class="bth"><b>Peringkat</b><span id="bts"></span></div><ol id="btr"></ol><div style="display:flex;gap:8px"><button id="btend" class="ghost">Akhiri sekarang</button><button id="btrep" class="ghost">Hasil</button></div></div><div id="teams"></div></div>
+<div class="panel" id="bottom"><div id="bt" hidden><div class="bth"><b>Peringkat</b><span id="bts"></span></div><ol id="btr"></ol><div style="display:flex;gap:8px"><button id="btend" class="ghost">Akhiri sekarang</button><button id="btrep" class="ghost">Hasil</button><button id="btclose" class="ghost" hidden>Tutup penilaian</button></div></div><div id="teams"></div></div>
 <div class="panel" id="sv" hidden><div class="svh"><canvas id="sdc" width="84" height="84"></canvas><div><b id="svn"></b><div id="svstat"></div></div></div><div id="svq"></div><div id="svo"><button data-k="0" hidden></button><button data-k="1" hidden></button><button data-k="2" hidden></button><button data-k="3" hidden></button></div><div id="svt"></div></div>
 <div class="panel" id="lobby" hidden><h2>Battle Galaksi</h2><p class="muted" style="margin:0">Siswa membuka tautan atau memindai QR, lalu mengisi nama panggilan. Tidak ada data pribadi yang disimpan.</p><div class="lrow"><div><small class="muted">Kode ruangan</small><div class="big" id="lroom">------</div></div><canvas id="lqr" width="220" height="220" hidden></canvas></div><div style="display:flex;gap:8px"><input id="llink" readonly><button id="lcopy" class="ghost">Salin tautan</button></div><div class="muted" id="lstat"></div><div><b id="lcount">0 / 40 siswa</b><div id="lplayers"></div></div><div><button id="lstart" class="go" disabled>Mulai permainan</button></div></div>
 <div class="panel" id="sj" hidden><h2>Tangga Galaksi</h2><p style="margin:0">Ruangan <b id="sjroom"></b></p><input id="sjname" maxlength="16" placeholder="Nama panggilan" autocomplete="off"><button id="sjb" class="go">Gabung</button><div class="muted" id="sjs"></div></div>
 <div class="panel" id="sfin" hidden><h2>Permainan selesai</h2><div id="sfint"></div><button id="sfinx">Tutup</button></div>
-<dialog id="pd"><h2 id="pdh">Hasil Akhir</h2><div id="pdl"></div><textarea id="pdt" rows="6" hidden></textarea><div class="pdf"><button id="pdd">Unduh Word (.docx)</button><button id="pdv" class="ghost">CSV</button><button id="pdc" class="ghost">Tutup</button><button id="pdb" class="ghost">Main ulang</button></div></dialog>
+<dialog id="pd"><h2 id="pdh">Hasil Akhir</h2><div id="pdl"></div><textarea id="pdt" rows="6" hidden></textarea><div class="pdf"><button id="pdd">Unduh Word (.docx)</button><button id="pdv" class="ghost">CSV</button><button id="pdx" class="ghost" hidden>Tutup penilaian</button><button id="pdc" class="ghost">Tutup</button><button id="pdb" class="ghost">Main ulang</button></div></dialog>
 <canvas id="fx"></canvas>
 <dialog id="st"><h2>Pengaturan</h2>
 <div class="stg"><b>Permainan</b>
@@ -151,7 +152,8 @@ body.host #rank,body.stu #top,body.stu #rank,body.stu #bottom{display:none}
 <label>Jumlah juara <select id="swin"><option value="3">Otomatis (maksimal 3)</option><option value="1">Juara 1 saja</option><option value="2">Sampai juara 2</option></select></label>
 <label><input type="checkbox" id="shole"> Lubang hitam tetap menyedot saat bidak mundur</label>
 <label><input type="checkbox" id="slad"> Tangga tetap naik saat bidak mundur</label>
-<label><input type="checkbox" id="sfl"> Kamera mengikuti bidak yang bergerak</label></div>
+<label><input type="checkbox" id="sfl"> Kamera mengikuti bidak yang bergerak</label>
+<label>Jumlah soal penilaian di Battle (0 = otomatis, 15 atau seluruh bank) <input type="number" id="snsoal" min="0" max="100" value="0"></label></div>
 <div class="stg"><b>Suara</b>
 <label><input type="checkbox" id="ssfx"> Efek suara <input type="range" id="svs" min="0" max="100"></label>
 <label><input type="checkbox" id="smus"> Musik latar <input type="range" id="svm" min="0" max="100"></label></div>
@@ -581,31 +583,47 @@ function travel(mesh,pts,dur,cb){
 }
 
 // ===== MESIN PERMAINAN: murni (tanpa DOM atau 3D). Dipakai Misi Tim dan host Battle Galaksi =====
+// Penilaian adil (Battle): N soal penilaian yang SAMA untuk semua pemain, urut acak per pemain.
+// Nilai = benar pada N jawaban pertama / N. Pemain yang finis atau permainan yang berakhir sebelum N jawaban
+// melanjutkan "penilaian lanjutan" tanpa menggerakkan bidak, sehingga pembagi semua pemain sama.
 const GameEngine=(()=>{
   const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
   function create(cfg){
-    const E={qs:cfg.qs,set:cfg.set,LAD:cfg.LAD,SNK:cfg.SNK,over:false,finished:[],log:[],players:[],seq:0};
-    for(let i=0;i<cfg.n;i++)E.players.push({i,pos:0,right:0,wrong:0,done:false,rank:0,at:0,off:false,order:shuf(E.qs.map((_,k)=>k)),k:0,cur:null,ord:[0,1,2,3],locked:true});
+    const E={qs:cfg.qs,set:cfg.set,LAD:cfg.LAD,SNK:cfg.SNK,over:false,closed:false,finished:[],log:[],players:[],seq:0};
+    E.N=Math.max(0,Math.min(cfg.N|0,E.qs.length));
+    const idx=()=>E.qs.map((_,k)=>k);
+    E.aset=E.N?shuf(idx()).slice(0,E.N):[];
+    E.mkOrder=()=>{if(!E.N)return shuf(idx());const rest=idx().filter(k=>!E.aset.includes(k));return shuf(E.aset.slice()).concat(shuf(rest))};
+    const mk=i=>({i,pos:0,right:0,wrong:0,done:false,rank:0,at:0,off:false,na:0,nc:0,order:E.mkOrder(),k:0,cur:null,ord:[0,1,2,3],locked:true});
+    for(let i=0;i<cfg.n;i++)E.players.push(mk(i));
+    E.addPlayer=()=>{const i=E.players.length;E.players.push(mk(i));return i};
     E.alive=()=>E.players.filter(p=>!p.off).length;
     E.need=()=>Math.min(E.set.win,Math.max(1,E.alive()-1));
     E.checkOver=()=>{if(!E.over&&E.finished.length>=E.need()){E.over=true;return true}return false};
-    E.addPlayer=()=>{const i=E.players.length;E.players.push({i,pos:0,right:0,wrong:0,done:false,rank:0,at:0,off:false,order:shuf(E.qs.map((_,k)=>k)),k:0,cur:null,ord:[0,1,2,3],locked:true});return i};
+    E.assessing=p=>E.N>0&&p.na<E.N&&!E.closed;
+    E.pending=()=>E.players.filter(p=>E.assessing(p)).length;
+    E.nilai=p=>E.N?Math.round(1000*p.nc/E.N)/10:null;
     E.deal=i=>{
       const p=E.players[i];
-      if(!E.qs.length||p.done||E.over)return null;
-      if(p.k>=p.order.length){p.order=shuf(E.qs.map((_,k)=>k));p.k=0}
+      if(!E.qs.length||E.closed)return null;
+      if((p.done||E.over)&&!E.assessing(p))return null;
+      if(p.k>=p.order.length){p.order=shuf(idx());p.k=0}
       p.cur=E.qs[p.order[p.k++]];p.ord=E.set.shuf?shuf([0,1,2,3]):[0,1,2,3];p.locked=false;
       return{q:p.cur,ord:p.ord};
     };
-    E.reorder=()=>E.players.forEach(p=>{if(!p.done){p.order=shuf(E.qs.map((_,k)=>k));p.k=0}});
+    E.reorder=()=>E.players.forEach(p=>{if(!p.done){p.order=E.mkOrder();p.k=0}});
     E.ranked=()=>E.players.filter(p=>p.done).sort((a,b)=>a.rank-b.rank).concat(E.players.filter(p=>!p.done).sort((a,b)=>b.pos-a.pos||a.at-b.at));
     E.answer=(i,o,die)=>{
       const p=E.players[i];
-      if(E.over||p.done||p.locked||!p.cur)return null;
+      if(p.locked||!p.cur||E.closed)return null;
+      const asses=E.assessing(p),only=E.over||p.done;
+      if(only&&!asses)return null;
       p.locked=true;
       const q=p.cur,oi=o<0?-1:p.ord[o],good=oi===q.a,ev=[],before=p.pos;
-      E.log.push({t:i,q:q.q,c:oi<0?'(tidak menjawab)':q.o[oi],k:q.o[q.a],ok:good});
-      ev.push({t:'ans',good,o,ci:p.ord.indexOf(q.a)});
+      E.log.push({t:i,q:q.q,c:oi<0?'(tidak menjawab)':q.o[oi],k:q.o[q.a],ok:good,n:asses?p.na+1:0});
+      ev.push({t:'ans',good,o,ci:p.ord.indexOf(q.a),assess:only});
+      if(asses){p.na++;if(good)p.nc++}
+      if(only)return ev;
       const special=()=>{
         const L=E.LAD[p.pos],S=E.SNK[p.pos];
         if(L){ev.push({t:'ladder',from:p.pos,to:L});p.pos=L}
@@ -660,13 +678,23 @@ function createBattleHost(cfg){
   const me=p=>{const r=H.E.ranked(),i=r.indexOf(H.E.players[p.idx]);return[i+1,H.E.players[p.idx].pos]};
   const sendView=p=>{
     const ep=H.E.players[p.idx];
-    send(p,Object.assign({t:'vw',s:++p.sq,state:H.state,pos:ep.pos,right:ep.right,wrong:ep.wrong,rank:ep.done?ep.rank:0},p.q?{qid:p.q.qid,text:p.q.text,opts:p.q.opts}:{}));
+    send(p,Object.assign({t:'vw',s:++p.sq,state:H.state,pos:ep.pos,right:ep.right,wrong:ep.wrong,rank:ep.done?ep.rank:0,N:H.E.N,na:ep.na},p.q?{qid:p.q.qid,text:p.q.text,opts:p.q.opts}:{}));
   };
-  const sendOver=p=>send(p,{t:'over',s:++p.sq,top:H.final,me:me(p)});
+  const sendGrade=(p,closed)=>{const ep=H.E.players[p.idx];send(p,{t:'gr',s:++p.sq,nilai:H.E.nilai(ep),na:ep.na,nc:ep.nc,N:H.E.N,rank:ep.done?ep.rank:0,closed:closed?1:0})};
+  const sendOver=p=>{
+    const ep=H.E.players[p.idx],pend=H.E.assessing(ep)?H.E.N-ep.na:0;
+    send(p,{t:'over',s:++p.sq,top:H.final,me:me(p),N:H.E.N,pend});
+    if(pend>0&&p.q)send(p,p.q);
+    if(H.E.N&&pend===0)sendGrade(p,H.E.closed);
+  };
   const finishGame=()=>{
     H.state='over';
     H.final=H.E.ranked().slice(0,10).map(ep=>[H.players[ep.i].name,ep.pos,ep.done?ep.rank:0]);
-    H.players.forEach(sendOver);
+    H.players.forEach(p=>{
+      const ep=H.E.players[p.idx];
+      if(H.E.assessing(ep)&&!p.q&&!p.off)nextQ(p);
+      sendOver(p);
+    });
     H.onOver&&H.onOver(H.final);
   };
   const bd=()=>{
@@ -696,7 +724,7 @@ function createBattleHost(cfg){
         H.players.push(p);byCid.set(cid,p);byToken.set(p.token,p);
         send(p,{t:'wl',id:p.id,token:p.token,name:p.name,state:H.state});
         if(H.state==='lobby')lobby();
-        else{p.idx=H.E.addPlayer();send(p,{t:'st',n:H.players.length});nextQ(p);dirty=true;H.onJoin&&H.onJoin(p)}
+        else{p.idx=H.E.addPlayer();send(p,{t:'st',n:H.players.length,N:H.E.N});nextQ(p);dirty=true;H.onJoin&&H.onJoin(p)}
         return;
       }
       const p=byCid.get(cid);if(!p)return;
@@ -705,32 +733,38 @@ function createBattleHost(cfg){
       if(m.t==='ping'){send(p,{t:'pong',t0:m.t0});if(H.state==='over')sendOver(p);return}
       if(m.t==='resync'){if(H.state==='play')sendView(p);else if(H.state==='over')sendOver(p);return}
       if(m.t==='ans'){
-        if(H.state!=='play')return;
+        const asOver=H.state==='over'&&H.E&&H.E.assessing(H.E.players[p.idx]);
+        if(H.state!=='play'&&!asOver)return;
         if(rate(p))return;
         if(p.lastRes&&m.q===p.lastRes.qid){H.stats.resend++;send(p,p.lastRes);return}
         if(!p.q||m.q!==p.q.qid)return;
         if(!Number.isInteger(m.o)||m.o<-1||m.o>3)return;
         const evs=H.E.answer(p.idx,m.o);if(!evs)return;
         const a=evs[0],ep=H.E.players[p.idx],C={roll:e=>['r',e.v],steps:e=>['s',e.from,e.to],back:e=>['b',e.from,e.to],ladder:e=>['l',e.from,e.to],hole:e=>['h',e.from,e.to],blocked:e=>['x',e.at],finish:e=>['f',e.rank]};
-        p.lastRes={t:'res',s:++p.sq,qid:p.q.qid,good:a.good,ci:a.ci,pos:ep.pos,right:ep.right,wrong:ep.wrong,rank:ep.done?ep.rank:0,ev:evs.slice(1).filter(e=>C[e.t]).map(e=>C[e.t](e))};
+        p.lastRes={t:'res',s:++p.sq,qid:p.q.qid,good:a.good,ci:a.ci,pos:ep.pos,right:ep.right,wrong:ep.wrong,rank:ep.done?ep.rank:0,na:ep.na,N:H.E.N,as:a.assess?1:0,ev:evs.slice(1).filter(e=>C[e.t]).map(e=>C[e.t](e))};
         p.q=null;send(p,p.lastRes);dirty=true;
         H.onEvents&&H.onEvents(p,evs);
         if(evs.some(e=>e.t==='over'))finishGame();
-        else if(!ep.done)nextQ(p);
+        else if(!ep.done||H.E.assessing(ep))nextQ(p);
+        if(H.E.N&&ep.na>=H.E.N&&H.state==='over')sendGrade(p,false);
       }
     }catch(e){H.stats.bad++;cfg.onError&&cfg.onError(e)}
   };
   H.start=()=>{
     if(H.state!=='lobby'||H.players.length<2)return false;
-    H.E=GameEngine.create({n:H.players.length,qs:cfg.qs,set:cfg.set,LAD:cfg.LAD,SNK:cfg.SNK});
+    H.E=GameEngine.create({n:H.players.length,N:(typeof cfg.N==='function'?cfg.N():(cfg.N|0)),qs:cfg.qs,set:cfg.set,LAD:cfg.LAD,SNK:cfg.SNK});
     H.state='play';
     H.players.forEach((p,i)=>{p.idx=i;H.E.players[i].off=p.off});
-    H.players.forEach(p=>send(p,{t:'st',n:H.players.length}));
+    H.players.forEach(p=>send(p,{t:'st',n:H.players.length,N:H.E.N}));
     H.players.forEach(nextQ);
     lastBd=lastSy=now();
     return true;
   };
   H.endNow=()=>{if(H.state!=='play'||!H.E)return false;H.E.over=true;finishGame();return true};
+  H.closeAssess=()=>{
+    if(H.state!=='over'||!H.E||!H.E.N||H.E.closed)return false;
+    H.E.closed=true;H.players.forEach(p=>{p.q=null;sendGrade(p,true)});H.onAssessClosed&&H.onAssessClosed();return true;
+  };
   H.kick=id=>{
     const p=H.players.find(x=>x.id===id);if(!p)return false;
     send(p,{t:'kick'});if(p.cid!=null)byCid.delete(p.cid);byToken.delete(p.token);p.cid=null;p.off=true;p.kicked=true;
@@ -752,7 +786,7 @@ function createBattleHost(cfg){
 
 function createBattleStudent(cfg){
   const P=BattleProto,now=cfg.now||(()=>Date.now());
-  const S={name:cfg.name,token:cfg.token||null,id:null,state:'init',q:null,pos:0,right:0,wrong:0,rank:0,top:[],me:[0,0],lastRes:null,lastAns:null,sq:0,pending:null,pendAt:0,helloAt:-1e9,lastPing:0,seen:now(),over:null,err:null,onChange:()=>{},stats:{resend:0,sy:0}};
+  const S={name:cfg.name,token:cfg.token||null,id:null,state:'init',q:null,pos:0,right:0,wrong:0,rank:0,top:[],me:[0,0],lastRes:null,lastAns:null,sq:0,pending:null,N:0,na:0,pend:0,grade:null,pendAt:0,helloAt:-1e9,lastPing:0,seen:now(),over:null,err:null,onChange:()=>{},stats:{resend:0,sy:0}};
   const out=o=>cfg.send(P.enc(o));
   S.hello=()=>{S.helloAt=now();out({t:'hello',v:P.V,name:S.name,token:S.token})};
   S.answer=o=>{if(!S.q||S.pending!==null)return false;S.pending=S.q.qid;S.pendAt=now();S.lastAns=o;out({t:'ans',v:P.V,q:S.q.qid,o});return true};
@@ -762,13 +796,14 @@ function createBattleStudent(cfg){
     S.seen=now();
     switch(m.t){
       case 'wl':S.id=m.id;S.token=m.token;S.name=m.name;if(S.state==='init'||S.state==='lobby')S.state=m.state;break;
-      case 'st':S.state='play';break;
+      case 'st':S.state='play';S.N=m.N||0;break;
       case 'q':if(!S.q||m.qid>S.q.qid){if(!S.lastRes||m.qid>S.lastRes.qid){S.q={qid:m.qid,text:m.text,opts:m.opts};S.pending=null}}break;
-      case 'res':if(!S.lastRes||m.qid>=S.lastRes.qid)S.lastRes=m;if(m.s>S.sq){S.sq=m.s;S.pos=m.pos;S.right=m.right;S.wrong=m.wrong;S.rank=m.rank}if(S.q&&S.q.qid<=m.qid)S.q=null;if(S.pending!==null&&S.pending<=m.qid)S.pending=null;break;
+      case 'res':if(!S.lastRes||m.qid>=S.lastRes.qid)S.lastRes=m;if(m.s>S.sq){S.sq=m.s;S.pos=m.pos;S.right=m.right;S.wrong=m.wrong;S.rank=m.rank}if(m.N!==undefined){S.N=m.N;S.na=m.na;if(S.state==='over')S.pend=Math.max(0,m.N-m.na)}if(S.q&&S.q.qid<=m.qid)S.q=null;if(S.pending!==null&&S.pending<=m.qid)S.pending=null;break;
       case 'bd':S.top=m.top;S.me=m.me;break;
-      case 'vw':S.stats.sy++;if(S.state!=='over'&&S.state!=='kicked'&&m.s>S.sq)S.state=m.state;if(m.s>S.sq){S.sq=m.s;S.pos=m.pos;S.right=m.right;S.wrong=m.wrong;S.rank=m.rank}
+      case 'vw':if(m.N!==undefined){S.N=m.N;S.na=m.na}S.stats.sy++;if(S.state!=='over'&&S.state!=='kicked'&&m.s>S.sq)S.state=m.state;if(m.s>S.sq){S.sq=m.s;S.pos=m.pos;S.right=m.right;S.wrong=m.wrong;S.rank=m.rank}
         if(m.qid&&(!S.q||m.qid>S.q.qid)&&(!S.lastRes||m.qid>S.lastRes.qid)){S.q={qid:m.qid,text:m.text,opts:m.opts};S.pending=null}break;
-      case 'over':S.state='over';S.over=m;S.q=null;if(m.s>S.sq){S.sq=m.s;S.me=m.me;S.pos=m.me[1]}break;
+      case 'over':S.state='over';S.over=m;S.N=m.N||S.N;S.pend=m.pend||0;if(!S.pend)S.q=null;if(m.s>S.sq){S.sq=m.s;S.me=m.me;S.pos=m.me[1]}break;
+      case 'gr':S.grade=m;S.pend=0;S.N=m.N;S.na=m.na;if(S.state!=='kicked')S.state='over';break;
       case 'kick':S.state='kicked';break;
       case 'err':S.err=m.c;S.state='rejected';break;
     }
@@ -776,7 +811,7 @@ function createBattleStudent(cfg){
   };
   S.tick=()=>{
     const t=now();
-    if(S.state==='rejected'||S.state==='kicked'||S.state==='over')return;
+    if(S.state==='rejected'||S.state==='kicked'||(S.state==='over'&&S.pend<=0&&(S.grade||!S.N)))return;
     if(!S.id&&t-S.helloAt>3000)S.hello();
     if(S.pending!==null&&t-S.pendAt>4000){S.pendAt=t;S.stats.resend++;out({t:'ans',v:P.V,q:S.pending,o:S.lastAns})}
     if(t-S.lastPing>8000)S.ping();
@@ -1012,15 +1047,40 @@ function hud(){
   const mv=players.filter(p=>p.mv).map(p=>NAME[p.i]);
   $('rank').innerHTML=ranked().map((p,i)=>'<div class="r"><i style="background:'+hex(p.i)+'"></i><span>'+(p.done?MEDAL[p.rank-1]:(i+1)+'.')+' '+NAME[p.i]+'</span><b>'+(p.done?100:p.pos)+'</b></div>').join('')+'<div class="q">Bergerak: '+(mv.length?mv.join(', '):'-')+'</div><button id="rk" class="ghost">Hasil</button>';
 }
+let pdTimer=0,pdLast='';
+const gradeText=p=>{const n=E.nilai(p);return n+(p.na<E.N?' (menunggu '+p.na+'/'+E.N+')':'')};
 function showPodium(){
+  const asm=!!(E&&E.N),pend=asm?E.pending():0,was=$('pd').open;
   $('pdh').textContent=over?'Hasil Akhir':'Hasil Sementara';$('pdt').hidden=true;
-  $('pdl').innerHTML=ranked().map((p,i)=>'<div class="pr" style="--c:'+hex(p.i)+'"><span>'+((over||p.done)?(MEDAL[i]||(i+1)+'.'):(i+1)+'.')+'</span><b>'+NAME[p.i]+'</b><i>'+(p.done?'Sampai petak 100':'Petak '+p.pos)+'</i></div>').join('');
-  if(over)confetti(Math.round(260*QP),.2);if(!$('pd').open)$('pd').showModal();
+  const html=ranked().map((p,i)=>'<div class="pr" style="--c:'+hex(p.i)+'"><span>'+((over||p.done)?(MEDAL[i]||(i+1)+'.'):(i+1)+'.')+'</span><b>'+esc(NAME[p.i])+'</b><i>'+(p.done?'Sampai petak 100':'Petak '+p.pos)+(asm?' \u00b7 nilai '+gradeText(p):'')+'</i></div>').join('')
+    +(asm&&pend?'<p class="muted">Penilaian lanjutan: '+pend+' siswa belum menyelesaikan '+E.N+' soal. Nilai terus diperbarui.</p>':'')
+    +(asm?'<p class="muted">Nilai = benar dari '+E.N+' soal penilaian yang sama untuk semua siswa. Peringkat balapan tidak memengaruhi nilai.</p>':'');
+  if(html!==pdLast){$('pdl').innerHTML=html;pdLast=html}
+  $('pdx').hidden=!(MODE==='host'&&asm&&pend>0&&over);
+  if(over&&!was)confetti(Math.round(260*QP),.2);
+  if(!was)$('pd').showModal();
+  if(MODE==='host'&&asm&&over){clearInterval(pdTimer);pdTimer=setInterval(()=>{if($('pd').open)showPodium();else clearInterval(pdTimer)},1500)}
+}
+function gradeInfo(){
+  const N=E&&E.N;if(!N)return null;
+  const cnt={};ansLog.forEach(l=>{cnt[l.t]=(cnt[l.t]||0)+1});
+  const nil=p=>E.nilai(p),all=players.map(nil);
+  return{N,cnt,nil,byNilai:()=>players.slice().sort((a,b)=>nil(b)-nil(a)||a.i-b.i),avg:all.reduce((a,b)=>a+b,0)/Math.max(1,all.length),max:Math.max(...all),min:Math.min(...all)};
 }
 function reportCSV(){
-  const rows=[['Laporan Tangga Galaksi'],['Waktu',new Date().toLocaleString('id-ID')],['Status',over?'Selesai':'Sementara'],[],['Peringkat','Tim','Posisi akhir','Jawaban benar','Jawaban salah','Total dijawab','Akurasi (%)']];
-  ranked().forEach((p,i)=>{const n=p.right+p.wrong;rows.push([i+1,NAME[p.i],p.done?100:p.pos,p.right,p.wrong,n,n?Math.round(p.right*100/n):0])});
-  rows.push([],['Rincian jawaban'],['No','Tim','Pertanyaan','Jawaban tim','Jawaban benar','Hasil']);
+  const G=gradeInfo();
+  const rows=[['Laporan Tangga Galaksi'],['Waktu',new Date().toLocaleString('id-ID')],['Status',over?'Selesai':'Sementara'],[]];
+  if(G){
+    rows.push(['Cara penilaian','Nilai = benar dari '+G.N+' soal penilaian yang sama untuk semua siswa, dibagi '+G.N+', dikali 100. Soal yang belum dijawab dihitung salah.'],['Rata-rata nilai',G.avg.toFixed(1)],['Tertinggi',G.max],['Terendah',G.min],[]);
+    rows.push(['No','Nama','Nilai (%)','Benar','Soal penilaian','Sudah dijawab','Status']);
+    G.byNilai().forEach((p,i)=>rows.push([i+1,NAME[p.i],G.nil(p),p.nc,G.N,p.na,p.na<G.N?'belum lengkap':'lengkap']));
+    rows.push([],['Peringkat balapan'],['Peringkat','Nama','Posisi akhir','Total jawaban']);
+    ranked().forEach((p,i)=>rows.push([i+1,NAME[p.i],p.done?100:p.pos,G.cnt[p.i]||0]));
+  }else{
+    rows.push(['Peringkat','Tim','Posisi akhir','Jawaban benar','Jawaban salah','Total dijawab','Akurasi (%)']);
+    ranked().forEach((p,i)=>{const n=p.right+p.wrong;rows.push([i+1,NAME[p.i],p.done?100:p.pos,p.right,p.wrong,n,n?Math.round(p.right*100/n):0])});
+  }
+  rows.push([],['Rincian jawaban'],['No',G?'Nama':'Tim','Pertanyaan',G?'Jawaban':'Jawaban tim','Jawaban benar','Hasil']);
   ansLog.forEach((l,i)=>rows.push([i+1,NAME[l.t],l.q,l.c,l.k,l.ok?'Benar':'Salah']));
   return '\ufeff'+rows.map(r=>r.map(csvEsc).join(';')).join('\r\n');
 }
@@ -1046,11 +1106,21 @@ function zip(files){
   const all=[...chunks,...cen,end],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let p=0;all.forEach(b=>{out.set(b,p);p+=b.length});return out;
 }
 function reportDocx(){
-  const stat=ranked().map((p,i)=>{const n=p.right+p.wrong;return[String(i+1),NAME[p.i],String(p.done?100:p.pos),String(p.right),String(p.wrong),String(n),(n?Math.round(p.right*100/n):0)+'%']});
+  const G=gradeInfo();
   const log=ansLog.map((l,i)=>[String(i+1),NAME[l.t],l.q,l.c,l.k,l.ok?'Benar':'Salah']);
-  const body=wp('Laporan Permainan Tangga Galaksi',{b:1,s:36,c:1,a:60})+wp(new Date().toLocaleString('id-ID')+'  |  Status: '+(over?'Selesai':'Sementara'),{c:1,a:240,col:'666666'})
-    +wp('Peringkat Tim',{b:1,s:26})+wtable([900,1800,1500,1400,1400,1400,1238],[['Peringkat','Tim','Posisi akhir','Benar','Salah','Total','Akurasi']].concat(stat))+wp('',{a:200})
-    +wp('Rincian Jawaban',{b:1,s:26})+wtable([500,900,3500,2000,2000,738],[['No','Tim','Pertanyaan','Jawaban tim','Jawaban benar','Hasil']].concat(log))+wp('',{a:0});
+  let body=wp('Laporan Permainan Tangga Galaksi',{b:1,s:36,c:1,a:60})+wp(new Date().toLocaleString('id-ID')+'  |  Status: '+(over?'Selesai':'Sementara'),{c:1,a:240,col:'666666'});
+  if(G){
+    const rk=ranked().map((p,i)=>[String(i+1),NAME[p.i],String(p.done?100:p.pos),String(G.nil(p)),p.nc+'/'+G.N,String(G.cnt[p.i]||0)]);
+    const nl=G.byNilai().map((p,i)=>[String(i+1),NAME[p.i],String(G.nil(p)),p.nc+' dari '+G.N,p.na<G.N?'belum lengkap ('+p.na+'/'+G.N+')':'lengkap']);
+    body+=wp('Cara penilaian',{b:1,s:26})+wp('Nilai = jawaban benar dari '+G.N+' soal penilaian yang sama untuk semua siswa, dibagi '+G.N+', dikali 100. Soal yang belum dijawab dihitung salah. Peringkat balapan tidak memengaruhi nilai.',{a:160})
+      +wp('Ringkasan',{b:1,s:26})+wp('Jumlah siswa: '+players.length+'  |  Rata-rata nilai: '+G.avg.toFixed(1)+'  |  Tertinggi: '+G.max+'  |  Terendah: '+G.min,{a:200})
+      +wp('Daftar Nilai (urut nilai tertinggi)',{b:1,s:26})+wtable([800,2600,1300,1900,2438],[['No','Nama','Nilai','Benar','Status']].concat(nl))+wp('',{a:200})
+      +wp('Peringkat Balapan',{b:1,s:26})+wtable([1100,2300,1500,1100,1500,1538],[['Peringkat','Nama','Posisi akhir','Nilai','Benar/N','Total jawaban']].concat(rk))+wp('',{a:200});
+  }else{
+    const stat=ranked().map((p,i)=>{const n=p.right+p.wrong;return[String(i+1),NAME[p.i],String(p.done?100:p.pos),String(p.right),String(p.wrong),String(n),(n?Math.round(p.right*100/n):0)+'%']});
+    body+=wp('Peringkat Tim',{b:1,s:26})+wtable([900,1800,1500,1400,1400,1400,1238],[['Peringkat','Tim','Posisi akhir','Benar','Salah','Total','Akurasi']].concat(stat))+wp('',{a:200});
+  }
+  body+=wp('Rincian Jawaban',{b:1,s:26})+wtable([500,900,3500,2000,2000,738],[['No',G?'Nama':'Tim','Pertanyaan',G?'Jawaban':'Jawaban tim','Jawaban benar','Hasil']].concat(log))+wp('',{a:0});
   const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   return zip([
     ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
@@ -1350,11 +1420,11 @@ function autoQ(now){
   if(now-fT>3000){const fps=fN*1000/(now-fT);fT=now;fN=0;if(fps<38&&qLevel>0)applyQuality(qLevel-1)}
 }
 // ===== Pengaturan =====
-const SD={back:5,time:0,shuf:false,win:3,hole:true,lad:false,fl:false,sfx:true,mus:true,vs:70,vm:35,gfx:'auto',sharp:'auto',txs:1};
+const SD={back:5,time:0,shuf:false,win:3,hole:true,lad:false,fl:false,sfx:true,mus:true,vs:70,vm:35,gfx:'auto',sharp:'auto',txs:1,nsoal:0};
 const SET=Object.assign({},SD);
 try{Object.assign(SET,JSON.parse(localStorage.getItem('ut3d_set')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('ut3d_set',JSON.stringify(SET))}catch(e){}};
-const SMAP=[['sback','back','n'],['stime','time','n'],['sshuf','shuf','b'],['swin','win','n'],['shole','hole','b'],['slad','lad','b'],['sfl','fl','b'],['ssfx','sfx','b'],['smus','mus','b'],['svs','vs','n'],['svm','vm','n'],['sgfx','gfx','s'],['ssharp','sharp','s'],['stxt','txs','n']];
+const SMAP=[['sback','back','n'],['stime','time','n'],['sshuf','shuf','b'],['swin','win','n'],['shole','hole','b'],['slad','lad','b'],['sfl','fl','b'],['ssfx','sfx','b'],['smus','mus','b'],['svs','vs','n'],['svm','vm','n'],['sgfx','gfx','s'],['ssharp','sharp','s'],['stxt','txs','n'],['snsoal','nsoal','n']];
 function syncUI(){SMAP.forEach(([id,k,t])=>{const e=$(id);if(t==='b')e.checked=!!SET[k];else e.value=SET[k]})}
 function applySet(){
   SET.back=Math.max(0,Math.min(10,Math.round(+SET.back||0)));
@@ -1399,6 +1469,7 @@ function loadLib(name){
 }
 async function loadNet(){const r=await Promise.all([loadLib('Peer'),loadLib('mqtt')]);deps.Peer=window.Peer;deps.mqtt=window.mqtt;return r[0]||r[1]}
 const genCode=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=new Uint32Array(6);let s='';(window.crypto&&crypto.getRandomValues)?crypto.getRandomValues(r):r.forEach((_,i)=>{r[i]=Math.random()*1e9});for(let i=0;i<6;i++)s+=A[r[i]%A.length];return s};
+const effN=()=>{const b=qs.length;return b?Math.max(1,Math.min(b,SET.nsoal>0?SET.nsoal:15)):0};
 const pcol=i=>new THREE.Color().setHSL((i*.618034)%1,.72,.55).getHex();
 const phex=i=>'#'+pcol(i).toString(16).padStart(6,'0');
 const pathLabel=i=>!i?'menyambung':i.path==='mqtt'?'cadangan':i.route==='relay'?'relay':'langsung';
@@ -1434,13 +1505,13 @@ async function startHostFlow(){
   if(!okLib)$('lstat').textContent='Pustaka jaringan gagal dimuat. Periksa internet lalu muat ulang halaman.';
   const room=genCode(),link=location.origin+location.pathname+'?r='+room;
   $('lroom').textContent=room;$('llink').value=link;drawQR(link);
-  BT=createBattleHost({qs,set:SET,LAD,SNK,max:40,send:(cid,s)=>HN.send(cid,s),onLobby:renderLobby,onJoin:hostJoin,onOver:hostOver,onError:e=>console.error(e),onEvents:hostEvents});
+  BT=createBattleHost({qs,N:effN,set:SET,LAD,SNK,max:40,send:(cid,s)=>HN.send(cid,s),onLobby:renderLobby,onJoin:hostJoin,onOver:hostOver,onError:e=>console.error(e),onEvents:hostEvents});
   HN=createHostNet({room,deps,
     onMessage:(cid,s)=>BT.receive(cid,s),
     onPeer:(cid,i)=>{HI.set(cid,Object.assign(HI.get(cid)||{},i));renderLobby()},
     onClose:()=>renderLobby(),
     onStatus:s=>{if(okLib)$('lstat').textContent='Jalur langsung: '+s.p2p+' | cadangan MQTT: '+s.mqtt}});
-  hostTimer=setInterval(()=>{BT.tick();BT.state==='play'?renderBt():renderLobby()},500);
+  hostTimer=setInterval(()=>{BT.tick();BT.state==='lobby'?renderLobby():renderBt()},500);
   renderLobby();
 }
 async function drawQR(link){
@@ -1457,7 +1528,7 @@ async function drawQR(link){
 function renderLobby(){
   if(!BT||BT.state!=='lobby')return;
   const L=BT.players;
-  $('lcount').textContent=L.length+' / 40 siswa';
+  $('lcount').textContent=L.length+' / 40 siswa \u00b7 soal penilaian: '+effN()+' dari '+qs.length+' soal di bank';
   $('lplayers').innerHTML=L.map(p=>'<span class="chip"><i style="background:'+phex(p.id-1)+'"></i>'+esc(p.name)+' <small>'+pathLabel(HI.get(p.cid))+'</small><button data-kick="'+p.id+'" aria-label="Keluarkan '+esc(p.name)+'">\u2715</button></span>').join('');
   $('lstart').disabled=L.length<2;
 }
@@ -1501,7 +1572,9 @@ function renderBt(){
   const r=ranked(),n=r.length;
   $('btr').innerHTML=r.slice(0,10).map((p,i)=>'<li><em>'+(i+1)+'.</em><i style="background:'+hex(p.i)+'"></i><span>'+esc(NAME[p.i])+(p.off?' (offline)':'')+'</span><b>'+(p.done?(MEDAL[p.rank-1]||'\ud83c\udfc1'):p.pos)+'</b></li>').join('');
   const on=players.filter(p=>!p.off).length,fin=players.filter(p=>p.done).length,tot=players.reduce((a,p)=>a+p.right+p.wrong,0),ok=players.reduce((a,p)=>a+p.right,0);
-  $('bts').textContent=on+'/'+n+' online \u00b7 selesai '+fin+' \u00b7 jawaban '+tot+(tot?' ('+Math.round(100*ok/tot)+'% benar)':'');
+  const pend=E.N?E.pending():0,fase=BT&&BT.state==='over';
+  $('bts').textContent=on+'/'+n+' online \u00b7 selesai '+fin+' \u00b7 jawaban '+tot+(tot?' ('+Math.round(100*ok/tot)+'% benar)':'')+(E.N?(fase?' \u00b7 penilaian lanjutan: '+(n-pend)+'/'+n+' selesai':' \u00b7 soal penilaian '+E.N):'');
+  $('btclose').hidden=!(fase&&pend>0);$('btend').hidden=!!fase;
   hostLabels(r.slice(0,5));
 }
 // ---------- SISWA ----------
@@ -1541,26 +1614,27 @@ function ensureStuPawn(){
 function stuMsg(m){
   if(m.t==='wl'){saveTok();ensureStuPawn();$('sj').hidden=true;$('sv').hidden=false}
   else if(m.t==='res')stuRes(m);
-  else if(m.t==='over')stuOver();
+  else if(m.t==='over'){if(m.pend>0)say('Permainan selesai. Selesaikan soal penilaian agar nilaimu adil.');else stuCheckFinal()}
+  else if(m.t==='gr')stuCheckFinal();
   else if(m.t==='err'){const T={full:'Ruangan penuh (maksimal 40 siswa).',over:'Permainan ini sudah selesai.',version:'Versi halaman berbeda, muat ulang halaman.'};$('sjs').textContent=T[m.c]||'Tidak bisa bergabung.';$('sjb').disabled=false;$('sj').hidden=false}
   else if(m.t==='kick'){$('sv').hidden=true;$('sj').hidden=false;$('sjs').textContent='Kamu dikeluarkan oleh guru.'}
   stuView();
 }
 function stuView(){
   if(!SS||!SP)return;
-  const st=SS.state;
+  const st=SS.state,asmt=st==='over'&&SS.pend>0;
   $('svn').textContent=SS.name;
-  $('svstat').textContent=(st==='play'||st==='over')?'Petak '+SS.pos+' \u00b7 Peringkat '+(SS.me[0]||'-')+' \u00b7 \u2713'+SS.right+' \u2717'+SS.wrong:'';
+  $('svstat').textContent=asmt?'Penilaian lanjutan '+SS.na+'/'+SS.N+' \u00b7 bidak tidak bergerak':(st==='play'||st==='over')?'Petak '+SS.pos+' \u00b7 Peringkat '+(SS.me[0]||'-')+' \u00b7 \u2713'+SS.right+' \u2717'+SS.wrong+(SS.N?' \u00b7 soal nilai '+Math.min(SS.na,SS.N)+'/'+SS.N:''):'';
   $('svt').textContent=SS.top&&SS.top.length?SS.top.slice(0,3).map((t,i)=>(i+1)+'. '+t[0]+' ('+t[1]+')').join('   '):'';
-  const q=SS.q,showQ=st==='play'&&q&&!stuPlaying;
-  document.querySelectorAll('#svo button').forEach(b=>{b.hidden=!showQ&&!(st==='play'&&stuPlaying)});
+  const q=SS.q,live=st==='play'||asmt,showQ=live&&q&&!stuPlaying;
+  document.querySelectorAll('#svo button').forEach(b=>{b.hidden=!showQ&&!(live&&stuPlaying)});
   if(st==='init'){$('svq').textContent='Menyambung ke guru...'}
   else if(st==='lobby'){$('svq').textContent='Terhubung. Menunggu guru memulai permainan...'}
-  else if(st==='over'){$('svq').textContent='Permainan selesai.'}
-  else if(st==='play'){
+  else if(st==='over'&&!asmt){$('svq').textContent=SS.grade?'Permainan selesai.':'Menghitung nilai...'}
+  else if(live){
     if(showQ){
       if(q.qid!==stuQid){
-        stuQid=q.qid;$('svq').textContent=q.text;
+        stuQid=q.qid;$('svq').textContent=(asmt?'[Penilaian lanjutan] ':'')+q.text;
         document.querySelectorAll('#svo button').forEach(b=>{b.textContent='ABCD'[b.dataset.k]+'. '+q.opts[b.dataset.k];b.className='';b.disabled=false});
       }
     }else if(!stuPlaying)$('svq').textContent='Menunggu soal berikutnya...';
@@ -1568,14 +1642,16 @@ function stuView(){
   if(!SP.mv&&!stuPlaying&&SS.pos!==SP.vpos&&st!=='lobby'){SP.vpos=SS.pos;layoutAll(true)}
 }
 function stuAnswer(k){
-  if(!SS||!SS.q||SS.pending!==null||stuPlaying||SS.state!=='play')return;
+  if(!SS||!SS.q||SS.pending!==null||stuPlaying)return;
+  if(!(SS.state==='play'||(SS.state==='over'&&SS.pend>0)))return;
   if(SS.answer(k)){SFX.click();document.querySelectorAll('#svo button').forEach(b=>{b.disabled=true;if(+b.dataset.k===k)b.className='sel'})}
 }
 function stuRes(m){
   stuPlaying=true;
   setTimeout(()=>{m.good?SFX.ok():SFX.bad()},60);
   document.querySelectorAll('#svo button').forEach(b=>{b.disabled=true;if(+b.dataset.k===m.ci)b.className='ok';else if(+b.dataset.k===SS.lastAns)b.className='no'});
-  SP.chain=SP.chain.then(()=>playStu(m.ev||[])).catch(console.error).then(()=>{stuPlaying=false;stuView()});
+  if(m.as){setTimeout(()=>{stuPlaying=false;stuView();stuCheckFinal()},700);return}
+  SP.chain=SP.chain.then(()=>playStu(m.ev||[])).catch(console.error).then(()=>{stuPlaying=false;stuView();stuCheckFinal()});
 }
 async function playStu(ev){
   const P=SP;P.mv=true;focusMesh=P.mesh;
@@ -1592,10 +1668,12 @@ async function playStu(ev){
     }
   }finally{P.sc=P.mesh.scale.x;P.mv=false;layoutAll()}
 }
+function stuCheckFinal(){if(SS&&SS.state==='over'&&SS.pend<=0&&(SS.grade||!SS.N))stuOver()}
 function stuOver(){
   if(stuOverShown)return;stuOverShown=true;
   const o=SS.over||{},top=(o.top||[]).slice(0,5);
-  $('sfint').innerHTML='<p>Peringkat kamu: <b>'+(o.me?o.me[0]:'-')+'</b> \u00b7 petak '+(o.me?o.me[1]:SS.pos)+'</p><ol>'+top.map(t=>'<li>'+esc(t[0])+' ('+t[1]+(t[2]?', juara '+t[2]:'')+')</li>').join('')+'</ol>';
+  const g=SS.grade;
+  $('sfint').innerHTML=(g?'<p class="gr">Nilai kamu: <b>'+g.nilai+'</b></p><p>Benar '+g.nc+' dari '+g.N+' soal penilaian'+(g.na<g.N?' ('+(g.N-g.na)+' soal belum dijawab dihitung salah)':'')+'.</p>':'')+'<p>Peringkat balapan: <b>'+(o.me?o.me[0]:'-')+'</b> \u00b7 petak '+(o.me?o.me[1]:SS.pos)+'</p><ol>'+top.map(t=>'<li>'+esc(t[0])+' ('+t[1]+(t[2]?', juara '+t[2]:'')+')</li>').join('')+'</ol>';
   confetti(Math.round(120*QP),.3);SFX.win();
   setTimeout(()=>{$('sfin').hidden=false},stuPlaying?3500:600);
 }
@@ -1607,6 +1685,8 @@ $('lcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('llink').
 $('lplayers').onclick=e=>{const id=+(e.target.dataset&&e.target.dataset.kick);if(id&&BT&&confirm('Keluarkan siswa ini?')){BT.kick(id);renderLobby()}};
 $('btend').onclick=()=>{if(BT&&confirm('Akhiri permainan sekarang dan tampilkan hasil?'))BT.endNow()};
 $('btrep').onclick=()=>showPodium();
+const tutupNilai=()=>{if(BT&&confirm('Tutup penilaian sekarang? Soal penilaian yang belum dijawab dihitung salah.'))BT.closeAssess()};
+$('btclose').onclick=tutupNilai;$('pdx').onclick=tutupNilai;
 
 resize();placeCam();$('np').value=4;if(MODE==='stu')initStudent();else setup(4);
 (function loop(){
